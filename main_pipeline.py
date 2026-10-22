@@ -36,7 +36,7 @@ X_train, X_test, y_train, y_test = train_test_split(
 )
 
 # ── STEP 6: Logistic Regression Classification ──
-classifier = LogisticRegression(solver='lbfgs', max_iter=1000)
+classifier = LogisticRegression(solver='lbfgs', max_iter=1000, class_weight='balanced')
 classifier.fit(X_train, y_train)
 
 # ── STEP 7: Evaluation Metrics ──

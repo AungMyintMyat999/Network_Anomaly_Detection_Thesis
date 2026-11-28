@@ -1,0 +1,2061 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisStat // Real-Time Network Anomaly Detection & PCA Statistical Workbench</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            oled: '#05070c',
+            slateCard: '#0d1322',
+            slateElevated: '#131c31',
+            slateBorder: '#1e293b',
+            cyanBenign: '#06b6d4',
+            crimsonAttack: '#f43f5e',
+            violetPca: '#8b5cf6',
+            emeraldOk: '#10b981',
+            amberWarn: '#f59e0b'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #05070c;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(6, 182, 212, 0.06) 0%, transparent 35%),
+        radial-gradient(circle at 85% 20%, rgba(244, 63, 94, 0.06) 0%, transparent 35%),
+        radial-gradient(circle at 50% 90%, rgba(139, 92, 246, 0.05) 0%, transparent 40%);
+    }
+
+    /* Subtle OLED Card Styling */
+    .oled-card {
+      background: linear-gradient(180deg, rgba(13, 19, 34, 0.94) 0%, rgba(9, 13, 24, 0.97) 100%);
+      border: 1px solid rgba(30, 41, 59, 0.85);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(12px);
+    }
+
+    .oled-card-cyan {
+      border-color: rgba(6, 182, 212, 0.3);
+      box-shadow: 0 0 25px -5px rgba(6, 182, 212, 0.12), inset 0 1px 0 0 rgba(6, 182, 212, 0.1);
+    }
+
+    .oled-card-crimson {
+      border-color: rgba(244, 63, 94, 0.35);
+      box-shadow: 0 0 25px -5px rgba(244, 63, 94, 0.14), inset 0 1px 0 0 rgba(244, 63, 94, 0.1);
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #06b6d4;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.8);
+      border: 2px solid #ecfeff;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      box-shadow: 0 0 14px rgba(6, 182, 212, 1);
+    }
+    input[type="range"].slider-amber::-webkit-slider-thumb {
+      background: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.85);
+      border-color: #fffbeb;
+    }
+    input[type="range"].slider-violet::-webkit-slider-thumb {
+      background: #8b5cf6;
+      box-shadow: 0 0 10px rgba(139, 92, 246, 0.85);
+      border-color: #f5f3ff;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070b14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Active Injector Button */
+    .mode-btn {
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .mode-btn.active-benign {
+      background: rgba(6, 182, 212, 0.16);
+      border-color: #06b6d4;
+      color: #67e8f9;
+      box-shadow: 0 0 16px rgba(6, 182, 212, 0.25);
+    }
+    .mode-btn.active-attack {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: #f43f5e;
+      color: #fda4af;
+      box-shadow: 0 0 16px rgba(244, 63, 94, 0.28);
+    }
+    .mode-btn.active-mix {
+      background: rgba(139, 92, 246, 0.16);
+      border-color: #8b5cf6;
+      color: #c4b5fd;
+      box-shadow: 0 0 16px rgba(139, 92, 246, 0.25);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.92); }
+    }
+    .live-dot {
+      animation: pulseGlow 1.8s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-cyanBenign/30 selection:text-cyan-200">
+
+  <!-- TOP TELEMETRY NAVBAR -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#05070c]/90 backdrop-blur-md px-4 lg:px-6 py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 via-violet-500/20 to-rose-500/20 border border-cyan-500/40 flex items-center justify-center shadow-lg shadow-cyan-500/10">
+          <i class="fa-solid fa-shield-halved text-cyan-400 text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="font-mono font-bold text-base sm:text-lg tracking-tight text-white">
+              AegisStat <span class="text-slate-500 font-normal">//</span> <span class="text-cyan-400">PCA &amp; Logistic IDS Workbench</span>
+            </h1>
+            <span id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <span id="statusDot" class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+              <span id="statusText">STREAMING</span>
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">
+            CIC-IDS2017 8D Standardized Flow Telemetry &rarr; <span class="text-violet-400 font-mono">PCA(8D&rarr;2D)</span> &rarr; <span class="text-amber-400 font-mono">Sigmoid Decision Boundary</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Live Model Equation & Stream Controls -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Live Logistic Formula Pill -->
+        <div class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 font-mono text-xs text-slate-300">
+          <span class="text-slate-500">Model:</span>
+          <span id="liveEquationDisplay" class="text-cyan-300">P(y=1) = &sigma;(1.48&middot;PC1 + 0.52&middot;PC2 - 0.18)</span>
+        </div>
+
+        <!-- Simulation Transport Controls -->
+        <div class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+          <button id="btnTogglePlay" class="px-3 py-1.5 rounded-lg text-xs font-mono font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 transition flex items-center gap-1.5" title="Pause or Resume Packet Generator">
+            <i id="iconTogglePlay" class="fa-solid fa-pause"></i>
+            <span id="labelTogglePlay">Pause</span>
+          </button>
+          <button id="btnStepPacket" class="px-2.5 py-1.5 rounded-lg text-xs font-mono font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1" title="Inject Single Flow Packet">
+            <i class="fa-solid fa-forward-step text-cyan-400"></i>
+            <span>Step +1</span>
+          </button>
+          <button id="btnBurstAttack" class="px-2.5 py-1.5 rounded-lg text-xs font-mono font-medium text-rose-300 hover:bg-rose-500/20 border border-transparent hover:border-rose-500/30 transition flex items-center gap-1" title="Inject 15-Packet Micro-Burst">
+            <i class="fa-solid fa-bolt text-rose-400"></i>
+            <span>Burst &times;15</span>
+          </button>
+          <button id="btnRetrainSgd" class="px-2.5 py-1.5 rounded-lg text-xs font-mono font-medium text-violet-300 hover:bg-violet-500/20 border border-transparent hover:border-violet-500/30 transition flex items-center gap-1" title="Recompute PCA Eigenvectors & Retrain Logistic SGD Weights on Current Buffer">
+            <i class="fa-solid fa-rotate text-violet-400"></i>
+            <span class="hidden sm:inline">Retrain SGD</span>
+          </button>
+          <button id="btnResetBuffer" class="px-2.5 py-1.5 rounded-lg text-xs font-mono text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition" title="Reset Flow Buffer">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKBENCH CONTENT -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 lg:px-6 py-4 space-y-4">
+
+    <!-- ROW 1: LIVE STATISTICAL KPI RIBBON (6 CARDS) -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+      <!-- Accuracy -->
+      <div class="oled-card rounded-xl p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span class="font-medium">Classification Accuracy</span>
+          <i class="fa-solid fa-bullseye text-cyan-400"></i>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <span id="kpiAccuracy" class="font-mono text-2xl font-bold text-white">96.4%</span>
+          <span id="kpiTotalFlows" class="font-mono text-[11px] text-slate-400">n = 120 flows</span>
+        </div>
+        <div class="mt-2 w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+          <div id="barAccuracy" class="bg-cyan-400 h-full rounded-full transition-all duration-200" style="width: 96.4%"></div>
+        </div>
+      </div>
+
+      <!-- Precision -->
+      <div class="oled-card rounded-xl p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span class="font-medium">Precision (PPV)</span>
+          <span class="font-mono text-[10px] text-slate-500">TP / (TP+FP)</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <span id="kpiPrecision" class="font-mono text-2xl font-bold text-emerald-400">95.2%</span>
+          <span id="kpiPrecisionSub" class="font-mono text-[11px] text-slate-400">Low False Alarm</span>
+        </div>
+        <div class="mt-2 w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+          <div id="barPrecision" class="bg-emerald-400 h-full rounded-full transition-all duration-200" style="width: 95.2%"></div>
+        </div>
+      </div>
+
+      <!-- Recall / Sensitivity -->
+      <div class="oled-card rounded-xl p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span class="font-medium">Recall (Sensitivity)</span>
+          <span class="font-mono text-[10px] text-slate-500">TP / (TP+FN)</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <span id="kpiRecall" class="font-mono text-2xl font-bold text-rose-400">96.8%</span>
+          <span id="kpiRecallSub" class="font-mono text-[11px] text-slate-400">Attack Catch</span>
+        </div>
+        <div class="mt-2 w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+          <div id="barRecall" class="bg-rose-500 h-full rounded-full transition-all duration-200" style="width: 96.8%"></div>
+        </div>
+      </div>
+
+      <!-- F1-Score -->
+      <div class="oled-card rounded-xl p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span class="font-medium">Harmonic F1-Score</span>
+          <i class="fa-solid fa-scale-balanced text-violet-400"></i>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <span id="kpiF1" class="font-mono text-2xl font-bold text-violet-400">0.960</span>
+          <span class="font-mono text-[11px] text-slate-400">Balanced Metric</span>
+        </div>
+        <div class="mt-2 w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+          <div id="barF1" class="bg-violet-500 h-full rounded-full transition-all duration-200" style="width: 96%"></div>
+        </div>
+      </div>
+
+      <!-- False Positive Rate (FPR) -->
+      <div class="oled-card rounded-xl p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span class="font-medium">False Positive Rate</span>
+          <span class="font-mono text-[10px] text-slate-500">FP / (FP+TN)</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <span id="kpiFpr" class="font-mono text-2xl font-bold text-amber-400">3.4%</span>
+          <span id="kpiFprSub" class="font-mono text-[11px] text-slate-400">Alert Fatigue</span>
+        </div>
+        <div class="mt-2 w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+          <div id="barFpr" class="bg-amber-400 h-full rounded-full transition-all duration-200" style="width: 3.4%"></div>
+        </div>
+      </div>
+
+      <!-- Explained Variance (PC1 + PC2) -->
+      <div class="oled-card rounded-xl p-3.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span class="font-medium">PCA Explained Var.</span>
+          <span class="font-mono text-[10px] text-violet-400">&Sigma;&lambda;<sub>1,2</sub> / &Sigma;&lambda;<sub>i</sub></span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <span id="kpiVariance" class="font-mono text-2xl font-bold text-cyan-300">84.6%</span>
+          <span id="kpiVarianceSplit" class="font-mono text-[11px] text-slate-400">58.2% + 26.4%</span>
+        </div>
+        <div class="mt-2 w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden flex">
+          <div id="barVarPc1" class="bg-cyan-400 h-full transition-all duration-300" style="width: 58.2%"></div>
+          <div id="barVarPc2" class="bg-violet-400 h-full transition-all duration-300" style="width: 26.4%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROW 2: CONTROL BAR (ATTACK INJECTOR + DECISION THRESHOLD & NOISE SLIDERS) -->
+    <section class="oled-card rounded-2xl p-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+
+        <!-- Traffic Mode Selector / Attack Injector (7 cols) -->
+        <div class="lg:col-span-7 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-network-wired text-cyan-400"></i>
+              8D Network Flow Generator &amp; Attack Profile Injector
+            </span>
+            <span id="activeProfileDescription" class="text-xs font-mono text-cyan-400">
+              Auto-cycling benign baseline &amp; multi-vector intrusions
+            </span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2">
+            <button data-mode="AUTO" class="mode-btn active-mix px-3 py-2 rounded-xl border border-slate-700/80 bg-slate-900/60 text-left flex flex-col justify-between">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-semibold">Balanced Mix</span>
+                <i class="fa-solid fa-shuffle text-[11px] opacity-80"></i>
+              </div>
+              <span class="font-mono text-[10px] opacity-75 mt-1">55% Benign / 45% Atk</span>
+            </button>
+
+            <button data-mode="BENIGN" class="mode-btn px-3 py-2 rounded-xl border border-slate-700/80 bg-slate-900/60 text-slate-300 hover:border-slate-600 text-left flex flex-col justify-between">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-semibold">Benign Baseline</span>
+                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+              </div>
+              <span class="font-mono text-[10px] text-slate-400 mt-1">HTTPS / DNS / Norm</span>
+            </button>
+
+            <button data-mode="DDOS" class="mode-btn px-3 py-2 rounded-xl border border-slate-700/80 bg-slate-900/60 text-slate-300 hover:border-slate-600 text-left flex flex-col justify-between">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-semibold">DDoS SYN Flood</span>
+                <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+              </div>
+              <span class="font-mono text-[10px] text-slate-400 mt-1">High SYN &amp; Pkts/s</span>
+            </button>
+
+            <button data-mode="PORTSCAN" class="mode-btn px-3 py-2 rounded-xl border border-slate-700/80 bg-slate-900/60 text-slate-300 hover:border-slate-600 text-left flex flex-col justify-between">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-semibold">PortScan Recon</span>
+                <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+              </div>
+              <span class="font-mono text-[10px] text-slate-400 mt-1">Short Dur / Low IAT</span>
+            </button>
+
+            <button data-mode="SSH" class="mode-btn px-3 py-2 rounded-xl border border-slate-700/80 bg-slate-900/60 text-slate-300 hover:border-slate-600 text-left flex flex-col justify-between">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-semibold">SSH Brute Force</span>
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              </div>
+              <span class="font-mono text-[10px] text-slate-400 mt-1">Auth Burst / High Ent</span>
+            </button>
+
+            <button data-mode="SQLI" class="mode-btn px-3 py-2 rounded-xl border border-slate-700/80 bg-slate-900/60 text-slate-300 hover:border-slate-600 text-left flex flex-col justify-between">
+              <div class="flex items-center justify-between w-full">
+                <span class="text-xs font-semibold">Web SQLi / XSS</span>
+                <span class="w-2 h-2 rounded-full bg-fuchsia-500"></span>
+              </div>
+              <span class="font-mono text-[10px] text-slate-400 mt-1">Var Len &amp; Entropy</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Mathematical Sliders (5 cols) -->
+        <div class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-800/90 lg:pl-4">
+          <!-- Slider 1: Logistic Decision Threshold P_cutoff -->
+          <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800/90">
+            <div class="flex items-center justify-between mb-1">
+              <label for="sliderThreshold" class="text-xs font-medium text-amber-300 flex items-center gap-1">
+                <span>Threshold P<sub>cut</sub></span>
+              </label>
+              <span id="valThreshold" class="font-mono text-xs font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30">0.50</span>
+            </div>
+            <input id="sliderThreshold" type="range" min="0.10" max="0.90" step="0.01" value="0.50" class="w-full slider-amber" />
+            <div class="flex justify-between font-mono text-[10px] text-slate-500 mt-1">
+              <span>0.10 (Aggressive)</span>
+              <span id="valLogitCut" class="text-slate-400">z=0.00</span>
+              <span>0.90 (Strict)</span>
+            </div>
+          </div>
+
+          <!-- Slider 2: Signal Noise / Variance (sigma) -->
+          <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800/90">
+            <div class="flex items-center justify-between mb-1">
+              <label for="sliderNoise" class="text-xs font-medium text-violet-300">
+                <span>Noise Variance (&sigma;)</span>
+              </label>
+              <span id="valNoise" class="font-mono text-xs font-bold text-violet-400 bg-violet-500/10 px-1.5 py-0.5 rounded border border-violet-500/30">0.75</span>
+            </div>
+            <input id="sliderNoise" type="range" min="0.20" max="2.00" step="0.05" value="0.75" class="w-full slider-violet" />
+            <div class="flex justify-between font-mono text-[10px] text-slate-500 mt-1">
+              <span>0.2 (Clean)</span>
+              <span>Jitter</span>
+              <span>2.0 (Chaotic)</span>
+            </div>
+          </div>
+
+          <!-- Slider 3: Stream Rate -->
+          <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800/90">
+            <div class="flex items-center justify-between mb-1">
+              <label for="sliderSpeed" class="text-xs font-medium text-cyan-300">
+                <span>Stream Rate</span>
+              </label>
+              <span id="valSpeed" class="font-mono text-xs font-bold text-cyan-400 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/30">3.0 pkt/s</span>
+            </div>
+            <input id="sliderSpeed" type="range" min="0.5" max="10.0" step="0.5" value="3.0" class="w-full" />
+            <div class="flex justify-between font-mono text-[10px] text-slate-500 mt-1">
+              <span>0.5/s</span>
+              <span>Speed</span>
+              <span>10/s</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ROW 3: MAIN INTERACTIVE WORKBENCH (2D PCA CANVAS + SIGMOID CURVE & 8D Z-SCORE INSPECTOR) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- LEFT 7 COLS: 2D PCA PROJECTION & LOGISTIC DECISION BOUNDARY -->
+      <div class="lg:col-span-7 oled-card rounded-2xl p-4 flex flex-col justify-between">
+        <!-- Canvas Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-sm bg-violet-500 inline-block"></span>
+                2D PCA Subspace Projection &amp; Logistic Decision Boundary
+              </h2>
+              <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-violet-500/15 text-violet-300 border border-violet-500/30">
+                ℝ<sup>8</sup> &rarr; ℝ<sup>2</sup>
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Click any flow packet to lock inspection. Drag <span class="text-amber-400 font-mono">P<sub>cut</sub></span> slider to shift the decision hyperplane in real-time.
+            </p>
+          </div>
+
+          <!-- Layer Toggles -->
+          <div class="flex items-center gap-1.5 text-xs font-mono">
+            <button id="btnToggleBiplot" class="px-2.5 py-1 rounded-lg border border-violet-500/40 bg-violet-500/15 text-violet-300 hover:bg-violet-500/25 transition" title="Toggle 8D Feature Eigenvector Loading Rays">
+              <i class="fa-solid fa-compass-drafting mr-1"></i>Biplot Rays
+            </button>
+            <button id="btnToggleEllipses" class="px-2.5 py-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 transition" title="Toggle +-1 Sigma & +-2 Sigma Confidence Rings">
+              <i class="fa-regular fa-circle-dot mr-1"></i>&plusmn;1&sigma; Rings
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive 2D PCA Canvas Container -->
+        <div class="relative w-full h-[400px] sm:h-[460px] rounded-xl overflow-hidden border border-slate-800 bg-[#04060b]">
+          <canvas id="pcaCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+
+          <!-- Floating Legend Overlay (Top-Left) -->
+          <div class="absolute top-3 left-3 bg-[#05070c]/85 backdrop-blur-md border border-slate-800/90 rounded-xl p-2.5 text-[11px] font-mono space-y-1.5 pointer-events-none">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block shadow-[0_0_8px_#06b6d4]"></span>
+              <span class="text-slate-200">Benign Flow (True Class 0)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block shadow-[0_0_8px_#f43f5e]"></span>
+              <span class="text-slate-200">Attack Flow (True Class 1)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full border-2 border-amber-400 inline-block"></span>
+              <span class="text-amber-300">Misclassified (FP / FN)</span>
+            </div>
+            <div class="flex items-center gap-2 pt-0.5 border-t border-slate-800">
+              <span class="w-4 h-0.5 border-b-2 border-dashed border-amber-400 inline-block"></span>
+              <span class="text-amber-400">Decision Boundary (P = P<sub>cut</sub>)</span>
+            </div>
+          </div>
+
+          <!-- Floating Locked Point Pill (Top-Right) -->
+          <div id="lockedPacketBanner" class="hidden absolute top-3 right-3 bg-slate-900/95 backdrop-blur-md border border-amber-500/50 rounded-xl px-3 py-1.5 text-xs font-mono flex items-center gap-2 shadow-lg">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+            <span id="lockedPacketText" class="text-amber-300">Locked: #1042</span>
+            <button id="btnUnlockPacket" class="ml-1 text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 transition">
+              Unlock &times;
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Footer: Principal Component Equations -->
+        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono text-slate-400 bg-slate-900/50 p-2.5 rounded-xl border border-slate-800/80">
+          <div class="truncate">
+            <span class="text-cyan-400 font-semibold">PC1 (<span id="lblPc1Var">58.2%</span>):</span>
+            <span id="lblPc1Eq">0.42&middot;SYN + 0.40&middot;Pkts/s + 0.38&middot;Bytes/s - 0.36&middot;IAT...</span>
+          </div>
+          <div class="truncate">
+            <span class="text-violet-400 font-semibold">PC2 (<span id="lblPc2Var">26.4%</span>):</span>
+            <span id="lblPc2Eq">0.51&middot;Duration + 0.46&middot;LenVar + 0.44&middot;Entropy - 0.33&middot;SYN...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 5 COLS: SIGMOID PROBABILITY CURVE & 8D Z-SCORE FEATURE INSPECTOR -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- Card A: Sigmoid Probability Curve Canvas -->
+        <div class="oled-card rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                <i class="fa-solid fa-wave-square text-amber-400 text-xs"></i>
+                Logistic Sigmoid Function &sigma;(z) = (1 + e<sup>-z</sup>)<sup>-1</sup>
+              </h2>
+              <p class="text-xs text-slate-400">
+                Maps linear log-odds <span class="font-mono text-slate-300">z = w<sub>1</sub>&middot;PC1 + w<sub>2</sub>&middot;PC2 + b</span> to attack probability
+              </p>
+            </div>
+            <div class="text-right font-mono">
+              <div id="sigmoidReadoutP" class="text-sm font-bold text-rose-400">P = 0.942</div>
+              <div id="sigmoidReadoutZ" class="text-[11px] text-slate-400">z = +2.79</div>
+            </div>
+          </div>
+
+          <div class="relative w-full h-[185px] rounded-xl overflow-hidden border border-slate-800 bg-[#04060b]">
+            <canvas id="sigmoidCanvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Card B: Deep Packet & 8D Standardized Z-Score Inspector -->
+        <div class="oled-card rounded-2xl p-4 flex-1 flex flex-col justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm font-semibold text-white">
+                8D Standardized Z-Score Inspector
+              </h3>
+              <span id="inspectedFlowId" class="font-mono text-xs px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                #1042
+              </span>
+              <span id="inspectedFlowProfile" class="font-mono text-xs px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                DDoS SYN Flood
+              </span>
+            </div>
+            <span id="inspectedVerdictBadge" class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/40">
+              TRUE POSITIVE
+            </span>
+          </div>
+
+          <!-- 8 Horizontal Diverging Z-Score Bars -->
+          <div id="zScoreBarsContainer" class="my-3 space-y-2">
+            <!-- Dynamically populated by JS -->
+          </div>
+
+          <!-- Inspector Footer Metadata -->
+          <div class="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] font-mono text-slate-400">
+            <span id="inspectedCoords">PC1: +2.84 | PC2: -0.92</span>
+            <span>Bars show <span class="text-cyan-400">-3&sigma;</span> to <span class="text-rose-400">+3&sigma;</span> deviation from baseline</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ROW 4: REAL-TIME CONFUSION MATRIX & LIVE TELEMETRY STREAM TABLE -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- LEFT 4 COLS: LIVE 2x2 CONFUSION MATRIX -->
+      <div class="lg:col-span-4 oled-card rounded-2xl p-4 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+              <i class="fa-solid fa-table-cells-large text-cyan-400 text-xs"></i>
+              Live Confusion Matrix
+            </h2>
+            <span class="font-mono text-xs text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">
+              P<sub>cut</sub> = <span id="cmThresholdLabel">0.50</span>
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mb-3">
+            Instantaneously re-evaluates all <span id="cmTotalCount" class="font-mono text-slate-200">120</span> buffered flows when you adjust the decision threshold slider.
+          </p>
+
+          <!-- 2x2 Grid -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- True Positive (TP) -->
+            <div class="rounded-xl p-3.5 bg-emerald-500/10 border border-emerald-500/30 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-300 font-semibold">True Positive (TP)</span>
+                <span id="cmTpPct" class="font-mono text-xs text-emerald-400">44.2%</span>
+              </div>
+              <div id="cmTpCount" class="font-mono text-3xl font-bold text-white my-1.5">53</div>
+              <div class="text-[11px] text-slate-400">Attack correctly blocked</div>
+            </div>
+
+            <!-- False Positive (FP - Type I Error) -->
+            <div class="rounded-xl p-3.5 bg-amber-500/10 border border-amber-500/30 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-amber-300 font-semibold">False Positive (FP)</span>
+                <span id="cmFpPct" class="font-mono text-xs text-amber-400">1.7%</span>
+              </div>
+              <div id="cmFpCount" class="font-mono text-3xl font-bold text-amber-300 my-1.5">2</div>
+              <div class="text-[11px] text-slate-400">Type I Error (False Alarm)</div>
+            </div>
+
+            <!-- False Negative (FN - Type II Error) -->
+            <div class="rounded-xl p-3.5 bg-rose-500/10 border border-rose-500/30 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-rose-300 font-semibold">False Negative (FN)</span>
+                <span id="cmFnPct" class="font-mono text-xs text-rose-400">1.7%</span>
+              </div>
+              <div id="cmFnCount" class="font-mono text-3xl font-bold text-rose-400 my-1.5">2</div>
+              <div class="text-[11px] text-slate-400">Type II Error (Missed Threat)</div>
+            </div>
+
+            <!-- True Negative (TN) -->
+            <div class="rounded-xl p-3.5 bg-cyan-500/10 border border-cyan-500/30 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-cyan-300 font-semibold">True Negative (TN)</span>
+                <span id="cmTnPct" class="font-mono text-xs text-cyan-400">52.5%</span>
+              </div>
+              <div id="cmTnCount" class="font-mono text-3xl font-bold text-white my-1.5">63</div>
+              <div class="text-[11px] text-slate-400">Benign traffic passed</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Threshold Tradeoff Advisor Box -->
+        <div class="mt-3 p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs flex items-start gap-2.5">
+          <i class="fa-solid fa-Sliders text-amber-400 mt-0.5"></i>
+          <div>
+            <span class="font-semibold text-slate-200">Threshold Tradeoff Diagnostic:</span>
+            <p id="thresholdDiagnosticText" class="text-slate-400 mt-0.5 leading-relaxed">
+              Balanced operating point (P<sub>cut</sub> = 0.50). Lowering P<sub>cut</sub> increases Recall but raises False Positives.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 8 COLS: LIVE TELEMETRY LOG TABLE -->
+      <div class="lg:col-span-8 oled-card rounded-2xl p-4 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+              <i class="fa-solid fa-terminal text-cyan-400 text-xs"></i>
+              Real-Time Flow Telemetry &amp; PCA Classification Log
+            </h2>
+            <p class="text-xs text-slate-400">
+              Click any packet row to lock and inspect its 8D Z-score signature, PCA projection, and Sigmoid log-odds.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 text-xs font-mono">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300">
+              Buffer: <span id="tableBufferCount" class="text-cyan-400 font-bold">120</span> / 180 max
+            </span>
+          </div>
+        </div>
+
+        <!-- Scrollable Table Container -->
+        <div class="overflow-x-auto overflow-y-auto max-h-[295px] rounded-xl border border-slate-800/90 bg-[#060911]">
+          <table class="w-full text-left border-collapse">
+            <thead class="sticky top-0 z-10 bg-[#0b101d] border-b border-slate-800 text-[11px] font-mono uppercase text-slate-400">
+              <tr>
+                <th class="py-2.5 px-3">Flow ID</th>
+                <th class="py-2.5 px-3">Source &rarr; Dest</th>
+                <th class="py-2.5 px-3">Traffic Profile</th>
+                <th class="py-2.5 px-3 text-right">PC1</th>
+                <th class="py-2.5 px-3 text-right">PC2</th>
+                <th class="py-2.5 px-3 text-right">Log-Odds (z)</th>
+                <th class="py-2.5 px-3 text-right">P(Attack)</th>
+                <th class="py-2.5 px-3 text-center">Verdict</th>
+              </tr>
+            </thead>
+            <tbody id="telemetryTableBody" class="divide-y divide-slate-800/60 text-xs font-mono">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastNotification" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-300 bg-slate-900/95 border border-violet-500/50 text-slate-100 px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5 font-mono text-xs">
+    <i class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toastMessage">Online SGD &amp; PCA Eigenvectors Updated</span>
+  </div>
+
+  <!-- COMPLETE APPLICATION LOGIC & MATHEMATICAL SIMULATION ENGINE -->
+  <script>
+    /***************************************************************************
+     * 1. FEATURE DEFINITIONS & TRAFFIC PROFILE SIGNATURES (CIC-IDS2017 INSPIRED)
+     ***************************************************************************/
+    const FEATURES = [
+      { key: 'duration', name: 'Flow Duration', unit: 'ms', baseMean: 420, baseStd: 180 },
+      { key: 'pktsPerSec', name: 'Fwd Packets/s', unit: 'pkt/s', baseMean: 85, baseStd: 45 },
+      { key: 'lenVar', name: 'Pkt Length Var', unit: 'B²', baseMean: 310, baseStd: 140 },
+      { key: 'synRatio', name: 'SYN Flag Ratio', unit: 'ratio', baseMean: 0.12, baseStd: 0.08 },
+      { key: 'bytesPerSec', name: 'Flow Bytes/s', unit: 'KB/s', baseMean: 64, baseStd: 32 },
+      { key: 'iatMean', name: 'Flow IAT Mean', unit: 'ms', baseMean: 48, baseStd: 18 },
+      { key: 'activeWin', name: 'Active Win Mean', unit: 'ms', baseMean: 190, baseStd: 75 },
+      { key: 'entropy', name: 'Payload Entropy', unit: 'bits/B', baseMean: 4.4, baseStd: 0.85 }
+    ];
+
+    /**
+     * Each profile specifies target mean Z-scores across the 8 dimensions:
+     * [Duration, Pkts/s, LenVar, SYNRatio, Bytes/s, IATMean, ActiveWin, Entropy]
+     * Benign centers near negative/neutral anomaly loading, while attacks have
+     * authentic statistical signatures that separate cleanly in 8D and 2D PCA space.
+     */
+    const TRAFFIC_PROFILES = {
+      BENIGN: {
+        id: 'BENIGN',
+        label: 'Benign Baseline',
+        isAttack: 0,
+        color: '#06b6d4',
+        badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        ports: [443, 80, 53, 8443, 123],
+        description: 'Normal HTTPS/DNS enterprise traffic with low SYN ratio & regular inter-arrival times',
+        zMeans: [-0.35, -0.75, -0.45, -0.80, -0.60, +0.75, -0.40, -0.65]
+      },
+      DDOS: {
+        id: 'DDOS',
+        label: 'DDoS SYN Flood',
+        isAttack: 1,
+        color: '#f43f5e',
+        badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        ports: [80, 443, 8080],
+        description: 'High-rate TCP SYN packet flood with extreme Fwd Packets/s and ultra-low IAT',
+        zMeans: [-0.90, +2.35, -1.10, +2.50, +1.85, -1.75, -0.85, -0.40]
+      },
+      PORTSCAN: {
+        id: 'PORTSCAN',
+        label: 'PortScan Recon',
+        isAttack: 1,
+        color: '#fb7185',
+        badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        ports: [21, 22, 23, 25, 445, 3389, 5432, 6379],
+        description: 'Rapid horizontal/vertical port probing: tiny durations, elevated SYN ratio, minimal payload',
+        zMeans: [-1.65, +1.45, -1.45, +1.95, -0.40, -1.40, -1.45, -1.10]
+      },
+      SSH: {
+        id: 'SSH',
+        label: 'SSH Brute Force',
+        isAttack: 1,
+        color: '#f59e0b',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        ports: [22, 2222],
+        description: 'Repeated encrypted dictionary login attempts: sustained active window & high entropy',
+        zMeans: [+1.40, +0.95, +0.65, +0.45, +0.85, -0.75, +1.65, +1.75]
+      },
+      SQLI: {
+        id: 'SQLI',
+        label: 'Web SQLi / XSS',
+        isAttack: 1,
+        color: '#e879f9',
+        badgeClass: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
+        ports: [80, 443, 3000, 8000],
+        description: 'Obfuscated application-layer injection payloads: high packet length variance & entropy',
+        zMeans: [+1.15, +0.65, +2.35, -0.10, +1.55, -0.55, +1.35, +2.25]
+      }
+    };
+
+    /***************************************************************************
+     * 2. GLOBAL APPLICATION STATE
+     ***************************************************************************/
+    const state = {
+      flows: [],
+      maxFlows: 180,
+      nextFlowId: 1001,
+      mode: 'AUTO',           // AUTO, BENIGN, DDOS, PORTSCAN, SSH, SQLI
+      threshold: 0.50,        // Logistic regression cutoff P_cut
+      noiseSigma: 0.75,       // Standard deviation of Gaussian noise on 8D features
+      streamRate: 3.0,        // Packets per second
+      isPlaying: true,
+      showBiplot: true,
+      showEllipses: true,
+      lockedFlowId: null,     // Flow ID locked for inspection
+      hoveredFlowId: null,    // Flow ID currently hovered on canvas
+
+      // Orthonormal PCA Eigenvectors (8D -> 2D)
+      // PC1 captures primary Anomaly vs Benign intensity
+      // PC2 captures Flood/Recon (short, high-SYN) vs App/Auth Intrusion (long, high-entropy/lenVar)
+      pcaV1: [-0.08,  0.44,  0.18,  0.45,  0.39, -0.44,  0.16,  0.29],
+      pcaV2: [ 0.49, -0.22,  0.48, -0.36,  0.14,  0.12,  0.42,  0.38],
+      explainedVar1: 58.4,
+      explainedVar2: 26.2,
+
+      // Logistic Regression Parameters: P(y=1|PC1,PC2) = sigmoid(w1*PC1 + w2*PC2 + b)
+      w1: 1.52,
+      w2: 0.34,
+      bias: -0.24
+    };
+
+    // Normalize initial eigenvectors to unit length
+    function normalizeVector(v) {
+      const norm = Math.sqrt(v.reduce((acc, val) => acc + val * val, 0)) || 1;
+      return v.map(x => x / norm);
+    }
+    state.pcaV1 = normalizeVector(state.pcaV1);
+    state.pcaV2 = normalizeVector(state.pcaV2);
+
+    /***************************************************************************
+     * 3. MATHEMATICAL HELPERS (GAUSSIAN RNG, PCA PROJECTION, SIGMOID, SGD)
+     ***************************************************************************/
+    function randn() {
+      let u = 0, v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function sigmoid(z) {
+      if (z > 30) return 1.0;
+      if (z < -30) return 0.0;
+      return 1.0 / (1.0 + Math.exp(-z));
+    }
+
+    function dotProduct(a, b) {
+      let s = 0;
+      for (let i = 0; i < a.length; i++) s += a[i] * b[i];
+      return s;
+    }
+
+    function selectProfileForMode(mode) {
+      if (mode !== 'AUTO') return TRAFFIC_PROFILES[mode];
+      const r = Math.random();
+      if (r < 0.54) return TRAFFIC_PROFILES.BENIGN;
+      if (r < 0.68) return TRAFFIC_PROFILES.DDOS;
+      if (r < 0.80) return TRAFFIC_PROFILES.PORTSCAN;
+      if (r < 0.90) return TRAFFIC_PROFILES.SSH;
+      return TRAFFIC_PROFILES.SQLI;
+    }
+
+    /**
+     * Generates a single synthetic 8D network flow packet, standardizes it,
+     * projects onto PC1 & PC2, and computes logistic regression probability.
+     */
+    function generateFlowPacket(forcedMode = null) {
+      const profile = selectProfileForMode(forcedMode || state.mode);
+      const sigma = state.noiseSigma;
+
+      // Generate 8D Z-scores with realistic correlated jitter
+      const sharedJitter = randn() * (sigma * 0.25);
+      const zScores = profile.zMeans.map((mu, idx) => {
+        const val = mu + randn() * (sigma * 0.65) + (idx === 5 ? -sharedJitter : sharedJitter);
+        return Math.max(-3.5, Math.min(3.5, val));
+      });
+
+      // Compute raw physical metrics from Z-scores for display
+      const rawValues = zScores.map((z, idx) => {
+        const f = FEATURES[idx];
+        let raw = f.baseMean + z * f.baseStd;
+        if (f.key === 'synRatio') return Math.max(0.01, Math.min(1.0, raw)).toFixed(2);
+        if (f.key === 'entropy') return Math.max(0.5, Math.min(7.99, raw)).toFixed(2);
+        return Math.max(1, Math.round(raw));
+      });
+
+      // Project 8D Z-scores onto 2D Principal Components
+      const pc1 = dotProduct(zScores, state.pcaV1);
+      const pc2 = dotProduct(zScores, state.pcaV2);
+
+      // Compute Log-Odds z and Sigmoid probability P(Attack)
+      const logOdds = state.w1 * pc1 + state.w2 * pc2 + state.bias;
+      const prob = sigmoid(logOdds);
+
+      const dstPort = profile.ports[Math.floor(Math.random() * profile.ports.length)];
+      const srcIp = profile.isAttack
+        ? `185.${Math.floor(10 + Math.random() * 220)}.${Math.floor(Math.random() * 255)}.${Math.floor(2 + Math.random() * 250)}`
+        : `10.24.${Math.floor(1 + Math.random() * 16)}.${Math.floor(10 + Math.random() * 200)}`;
+      const dstIp = `192.168.1.${Math.floor(10 + Math.random() * 40)}:${dstPort}`;
+
+      const flow = {
+        id: state.nextFlowId++,
+        timestamp: new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        srcDest: `${srcIp} \u2192 :${dstPort}`,
+        dstIp,
+        profileKey: profile.id,
+        profileLabel: profile.label,
+        isAttack: profile.isAttack,
+        color: profile.color,
+        badgeClass: profile.badgeClass,
+        zScores,
+        rawValues,
+        pc1,
+        pc2,
+        logOdds,
+        prob,
+        birthTime: performance.now()
+      };
+
+      state.flows.push(flow);
+      if (state.flows.length > state.maxFlows) {
+        const removed = state.flows.shift();
+        if (state.lockedFlowId === removed.id) {
+          state.lockedFlowId = null;
+          updateLockedBanner();
+        }
+      }
+
+      return flow;
+    }
+
+    /**
+     * Recomputes PC1, PC2, logOdds, and prob for all buffered flows
+     * whenever PCA eigenvectors or Logistic Regression weights change.
+     */
+    function recomputeAllProjectionsAndProbs() {
+      for (const f of state.flows) {
+        f.pc1 = dotProduct(f.zScores, state.pcaV1);
+        f.pc2 = dotProduct(f.zScores, state.pcaV2);
+        f.logOdds = state.w1 * f.pc1 + state.w2 * f.pc2 + state.bias;
+        f.prob = sigmoid(f.logOdds);
+      }
+    }
+
+    /**
+     * Online PCA Eigenvector Power-Iteration + Logistic Regression SGD Retraining
+     * Fits the 2D PCA subspace and logistic boundary to the current flow buffer.
+     */
+    function retrainPcaAndLogisticSgd() {
+      if (state.flows.length < 12) return;
+
+      const N = state.flows.length;
+      const D = 8;
+
+      // 1. Compute 8x8 Empirical Covariance Matrix from buffered Z-scores
+      const mean = new Array(D).fill(0);
+      for (const f of state.flows) {
+        for (let i = 0; i < D; i++) mean[i] += f.zScores[i] / N;
+      }
+
+      const cov = Array.from({ length: D }, () => new Array(D).fill(0));
+      for (const f of state.flows) {
+        for (let i = 0; i < D; i++) {
+          for (let j = i; j < D; j++) {
+            const v = (f.zScores[i] - mean[i]) * (f.zScores[j] - mean[j]);
+            cov[i][j] += v / (N - 1);
+          }
+        }
+      }
+      for (let i = 0; i < D; i++) {
+        for (let j = 0; j < i; j++) cov[i][j] = cov[j][i];
+      }
+
+      // Power iteration helper
+      function powerIteration(mat, initVec, iterations = 25) {
+        let v = normalizeVector([...initVec]);
+        for (let it = 0; it < iterations; it++) {
+          const next = new Array(D).fill(0);
+          for (let i = 0; i < D; i++) {
+            for (let j = 0; j < D; j++) next[i] += mat[i][j] * v[j];
+          }
+          v = normalizeVector(next);
+        }
+        // Compute Rayleigh quotient eigenvalue
+        let lambda = 0;
+        for (let i = 0; i < D; i++) {
+          let rowSum = 0;
+          for (let j = 0; j < D; j++) rowSum += mat[i][j] * v[j];
+          lambda += v[i] * rowSum;
+        }
+        return { vec: v, eigenvalue: Math.max(0.01, lambda) };
+      }
+
+      const res1 = powerIteration(cov, state.pcaV1, 30);
+      let v1 = res1.vec;
+      // Keep consistent sign orientation so Attacks project to positive PC1
+      if (v1[1] + v1[3] < 0) v1 = v1.map(x => -x);
+
+      // Deflate covariance matrix: Cov2 = Cov - lambda1 * v1 * v1^T
+      const cov2 = Array.from({ length: D }, (_, i) =>
+        Array.from({ length: D }, (__, j) => cov[i][j] - res1.eigenvalue * v1[i] * v1[j])
+      );
+      const res2 = powerIteration(cov2, state.pcaV2, 30);
+      let v2 = res2.vec;
+      // Gram-Schmidt orthogonalization guarantee
+      const proj = dotProduct(v2, v1);
+      v2 = normalizeVector(v2.map((x, i) => x - proj * v1[i]));
+      if (v2[0] + v2[2] < 0) v2 = v2.map(x => -x);
+
+      // Total trace of covariance matrix
+      let totalVar = 0;
+      for (let i = 0; i < D; i++) totalVar += Math.max(0.05, cov[i][i]);
+      state.pcaV1 = v1;
+      state.pcaV2 = v2;
+      state.explainedVar1 = Math.min(72, Math.max(42, (res1.eigenvalue / totalVar) * 100));
+      state.explainedVar2 = Math.min(38, Math.max(15, (res2.eigenvalue / totalVar) * 100));
+
+      // Re-project points before running Logistic Regression SGD
+      for (const f of state.flows) {
+        f.pc1 = dotProduct(f.zScores, state.pcaV1);
+        f.pc2 = dotProduct(f.zScores, state.pcaV2);
+      }
+
+      // 2. Run 120 Epochs of Batch Gradient Descent on Logistic Cross-Entropy Loss
+      let w1 = state.w1;
+      let w2 = state.w2;
+      let b = state.bias;
+      const lr = 0.15;
+      const l2Reg = 0.02;
+
+      for (let epoch = 0; epoch < 120; epoch++) {
+        let dw1 = 0, dw2 = 0, db = 0;
+        for (const f of state.flows) {
+          const p = sigmoid(w1 * f.pc1 + w2 * f.pc2 + b);
+          const err = p - f.isAttack;
+          dw1 += err * f.pc1;
+          dw2 += err * f.pc2;
+          db += err;
+        }
+        w1 -= lr * ((dw1 / N) + l2Reg * w1);
+        w2 -= lr * ((dw2 / N) + l2Reg * w2);
+        b -= lr * (db / N);
+      }
+
+      // Ensure non-degenerate weights even if user only injected 1 class recently
+      if (Math.hypot(w1, w2) < 0.6) {
+        w1 = 1.48;
+        w2 = 0.35;
+      }
+
+      state.w1 = w1;
+      state.w2 = w2;
+      state.bias = b;
+
+      recomputeAllProjectionsAndProbs();
+      updateEquationReadouts();
+      updateDashboardAll();
+      showToast(`Retrained PCA (${(state.explainedVar1 + state.explainedVar2).toFixed(1)}% Var) & Logistic SGD Weights`);
+    }
+
+    /***************************************************************************
+     * 4. CANVAS 1: 2D PCA PROJECTION & LOGISTIC DECISION BOUNDARY RENDERER
+     ***************************************************************************/
+    const pcaCanvas = document.getElementById('pcaCanvas');
+    const pcaCtx = pcaCanvas.getContext('2d');
+
+    // Offscreen low-res canvas for smooth 2D Logistic Probability Heatmap
+    const heatmapCanvas = document.createElement('canvas');
+    heatmapCanvas.width = 96;
+    heatmapCanvas.height = 72;
+    const heatmapCtx = heatmapCanvas.getContext('2d');
+
+    // Coordinate bounds in PCA space
+    const PCA_BOUNDS = { xMin: -4.6, xMax: 4.6, yMin: -3.6, yMax: 3.6 };
+
+    function pcaToScreen(pc1, pc2, width, height) {
+      const padLeft = 46, padRight = 22, padTop = 22, padBottom = 36;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+      const sx = padLeft + ((pc1 - PCA_BOUNDS.xMin) / (PCA_BOUNDS.xMax - PCA_BOUNDS.xMin)) * plotW;
+      const sy = padTop + ((PCA_BOUNDS.yMax - pc2) / (PCA_BOUNDS.yMax - PCA_BOUNDS.yMin)) * plotH;
+      return { x: sx, y: sy, padLeft, padRight, padTop, padBottom, plotW, plotH };
+    }
+
+    function screenToPca(sx, sy, width, height) {
+      const padLeft = 46, padRight = 22, padTop = 22, padBottom = 36;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+      const pc1 = PCA_BOUNDS.xMin + ((sx - padLeft) / plotW) * (PCA_BOUNDS.xMax - PCA_BOUNDS.xMin);
+      const pc2 = PCA_BOUNDS.yMax - ((sy - padTop) / plotH) * (PCA_BOUNDS.yMax - PCA_BOUNDS.yMin);
+      return { pc1, pc2 };
+    }
+
+    function updateProbabilityHeatmap() {
+      const w = heatmapCanvas.width;
+      const h = heatmapCanvas.height;
+      const imgData = heatmapCtx.createImageData(w, h);
+      const data = imgData.data;
+
+      for (let py = 0; py < h; py++) {
+        const pc2 = PCA_BOUNDS.yMax - (py / (h - 1)) * (PCA_BOUNDS.yMax - PCA_BOUNDS.yMin);
+        for (let px = 0; px < w; px++) {
+          const pc1 = PCA_BOUNDS.xMin + (px / (w - 1)) * (PCA_BOUNDS.xMax - PCA_BOUNDS.xMin);
+          const z = state.w1 * pc1 + state.w2 * pc2 + state.bias;
+          const p = sigmoid(z);
+
+          // Blend between OLED Cyan (Benign, p=0) and OLED Crimson (Attack, p=1)
+          const idx = (py * w + px) * 4;
+          // Cyan (#06b6d4): R=6, G=182, B=212
+          // Crimson (#f43f5e): R=244, G=63, B=94
+          const r = Math.round(6 * (1 - p) + 244 * p);
+          const g = Math.round(182 * (1 - p) + 63 * p);
+          const b = Math.round(212 * (1 - p) + 94 * p);
+
+          // Subtle alpha intensity strongest away from boundary
+          const distFromCut = Math.abs(p - state.threshold);
+          const alpha = Math.round(16 + distFromCut * 38);
+
+          data[idx] = r;
+          data[idx + 1] = g;
+          data[idx + 2] = b;
+          data[idx + 3] = alpha;
+        }
+      }
+      heatmapCtx.putImageData(imgData, 0, 0);
+    }
+
+    /**
+     * Helper to draw an iso-probability line: w1*PC1 + w2*PC2 + b = logit(P)
+     */
+    function drawIsoProbabilityLine(ctx, probLevel, width, height, strokeStyle, lineDash, lineWidth, labelText) {
+      const logit = Math.log(probLevel / (1 - probLevel));
+      const { padLeft, padTop, plotW, plotH } = pcaToScreen(0, 0, width, height);
+
+      // Compute intersections with the PCA bounding box
+      const pts = [];
+      if (Math.abs(state.w2) > 1e-4) {
+        const yAtXMin = (logit - state.bias - state.w1 * PCA_BOUNDS.xMin) / state.w2;
+        if (yAtXMin >= PCA_BOUNDS.yMin && yAtXMin <= PCA_BOUNDS.yMax) pts.push({ pc1: PCA_BOUNDS.xMin, pc2: yAtXMin });
+
+        const yAtXMax = (logit - state.bias - state.w1 * PCA_BOUNDS.xMax) / state.w2;
+        if (yAtXMax >= PCA_BOUNDS.yMin && yAtXMax <= PCA_BOUNDS.yMax) pts.push({ pc1: PCA_BOUNDS.xMax, pc2: yAtXMax });
+      }
+      if (Math.abs(state.w1) > 1e-4) {
+        const xAtYMin = (logit - state.bias - state.w2 * PCA_BOUNDS.yMin) / state.w1;
+        if (xAtYMin > PCA_BOUNDS.xMin && xAtYMin < PCA_BOUNDS.xMax) pts.push({ pc1: xAtYMin, pc2: PCA_BOUNDS.yMin });
+
+        const xAtYMax = (logit - state.bias - state.w2 * PCA_BOUNDS.yMax) / state.w1;
+        if (xAtYMax > PCA_BOUNDS.xMin && xAtYMax < PCA_BOUNDS.xMax) pts.push({ pc1: xAtYMax, pc2: PCA_BOUNDS.yMax });
+      }
+
+      if (pts.length < 2) return;
+
+      const pA = pcaToScreen(pts[0].pc1, pts[0].pc2, width, height);
+      const pB = pcaToScreen(pts[1].pc1, pts[1].pc2, width, height);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padLeft, padTop, plotW, plotH);
+      ctx.clip();
+
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = lineWidth;
+      ctx.setLineDash(lineDash);
+      ctx.beginPath();
+      ctx.moveTo(pA.x, pA.y);
+      ctx.lineTo(pB.x, pB.y);
+      ctx.stroke();
+
+      if (labelText) {
+        const midX = (pA.x + pB.x) * 0.5;
+        const midY = (pA.y + pB.y) * 0.5;
+        ctx.setLineDash([]);
+        ctx.font = '600 11px "JetBrains Mono", monospace';
+        const tw = ctx.measureText(labelText).width;
+        ctx.fillStyle = 'rgba(5, 7, 12, 0.88)';
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(midX - tw / 2 - 6, midY - 10, tw + 12, 20, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = strokeStyle;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelText, midX, midY);
+      }
+      ctx.restore();
+    }
+
+    /**
+     * Draws empirical +-1 sigma & +-2 sigma confidence ellipses for Benign and Attack clusters
+     */
+    function drawClusterConfidenceRings(ctx, width, height) {
+      const groups = [
+        { isAttack: 0, color: 'rgba(6, 182, 212, 0.32)', fill: 'rgba(6, 182, 212, 0.04)' },
+        { isAttack: 1, color: 'rgba(244, 63, 94, 0.32)', fill: 'rgba(244, 63, 94, 0.04)' }
+      ];
+
+      const { padLeft, padTop, plotW, plotH } = pcaToScreen(0, 0, width, height);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padLeft, padTop, plotW, plotH);
+      ctx.clip();
+
+      for (const g of groups) {
+        const pts = state.flows.filter(f => f.isAttack === g.isAttack);
+        if (pts.length < 5) continue;
+
+        let mx = 0, my = 0;
+        for (const p of pts) { mx += p.pc1; my += p.pc2; }
+        mx /= pts.length;
+        my /= pts.length;
+
+        let sx = 0, sy = 0;
+        for (const p of pts) {
+          sx += (p.pc1 - mx) ** 2;
+          sy += (p.pc2 - my) ** 2;
+        }
+        sx = Math.sqrt(sx / pts.length);
+        sy = Math.sqrt(sy / pts.length);
+
+        const center = pcaToScreen(mx, my, width, height);
+        const edge1 = pcaToScreen(mx + sx, my + sy, width, height);
+        const rx = Math.abs(edge1.x - center.x);
+        const ry = Math.abs(edge1.y - center.y);
+
+        // 1-sigma ring
+        ctx.beginPath();
+        ctx.ellipse(center.x, center.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fillStyle = g.fill;
+        ctx.fill();
+        ctx.strokeStyle = g.color;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.stroke();
+
+        // 2-sigma ring
+        ctx.beginPath();
+        ctx.ellipse(center.x, center.y, rx * 1.85, ry * 1.85, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = g.color;
+        ctx.lineWidth = 0.8;
+        ctx.setLineDash([2, 5]);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    /**
+     * Draws 8D PCA Biplot Eigenvector Rays from the origin (0,0)
+     */
+    function drawBiplotEigenvectorRays(ctx, width, height) {
+      const origin = pcaToScreen(0, 0, width, height);
+      const scale = 3.2; // Visual scaling factor in PCA units
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(origin.padLeft, origin.padTop, origin.plotW, origin.plotH);
+      ctx.clip();
+
+      FEATURES.forEach((feat, i) => {
+        const vx = state.pcaV1[i] * scale;
+        const vy = state.pcaV2[i] * scale;
+        const tip = pcaToScreen(vx, vy, width, height);
+
+        // Ray line
+        ctx.strokeStyle = 'rgba(139, 92, 246, 0.55)';
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(origin.x, origin.y);
+        ctx.lineTo(tip.x, tip.y);
+        ctx.stroke();
+
+        // Arrowhead
+        const angle = Math.atan2(tip.y - origin.y, tip.x - origin.x);
+        ctx.fillStyle = 'rgba(167, 139, 250, 0.85)';
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(tip.x - 6 * Math.cos(angle - 0.4), tip.y - 6 * Math.sin(angle - 0.4));
+        ctx.lineTo(tip.x - 6 * Math.cos(angle + 0.4), tip.y - 6 * Math.sin(angle + 0.4));
+        ctx.closePath();
+        ctx.fill();
+
+        // Label
+        ctx.font = '500 10px "JetBrains Mono", monospace';
+        ctx.fillStyle = 'rgba(196, 181, 253, 0.88)';
+        const offsetX = Math.cos(angle) * 10;
+        const offsetY = Math.sin(angle) * 10;
+        ctx.textAlign = Math.cos(angle) >= 0 ? 'left' : 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(feat.name.replace('Flow ', '').replace(' Mean', ''), tip.x + offsetX, tip.y + offsetY);
+      });
+
+      ctx.restore();
+    }
+
+    /**
+     * Main render loop for the 2D PCA Scatter & Logistic Decision Boundary Canvas
+     */
+    function renderPcaCanvas(now) {
+      const rect = pcaCanvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      if (pcaCanvas.width !== Math.floor(rect.width * dpr) || pcaCanvas.height !== Math.floor(rect.height * dpr)) {
+        pcaCanvas.width = Math.floor(rect.width * dpr);
+        pcaCanvas.height = Math.floor(rect.height * dpr);
+      }
+
+      const ctx = pcaCtx;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const width = rect.width;
+      const height = rect.height;
+
+      // Clear background
+      ctx.fillStyle = '#04060b';
+      ctx.fillRect(0, 0, width, height);
+
+      const layout = pcaToScreen(0, 0, width, height);
+      const { padLeft, padTop, plotW, plotH } = layout;
+
+      // 1. Draw Smooth 2D Logistic Probability Heatmap
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(heatmapCanvas, padLeft, padTop, plotW, plotH);
+      ctx.restore();
+
+      // 2. Draw Coordinate Grid & Axes
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.font = '400 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+
+      for (let gx = -4; gx <= 4; gx += 1) {
+        const pt = pcaToScreen(gx, 0, width, height);
+        ctx.beginPath();
+        ctx.moveTo(pt.x, padTop);
+        ctx.lineTo(pt.x, padTop + plotH);
+        ctx.strokeStyle = gx === 0 ? 'rgba(100, 116, 139, 0.45)' : 'rgba(30, 41, 59, 0.5)';
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(gx.toFixed(0), pt.x, padTop + plotH + 6);
+      }
+
+      for (let gy = -3; gy <= 3; gy += 1) {
+        const pt = pcaToScreen(0, gy, width, height);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, pt.y);
+        ctx.lineTo(padLeft + plotW, pt.y);
+        ctx.strokeStyle = gy === 0 ? 'rgba(100, 116, 139, 0.45)' : 'rgba(30, 41, 59, 0.5)';
+        ctx.stroke();
+
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(gy.toFixed(0), padLeft - 8, pt.y);
+      }
+
+      // Axis Titles
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Principal Component 1 (PC1 — ${state.explainedVar1.toFixed(1)}% Var)`, padLeft + plotW / 2, height - 10);
+
+      ctx.save();
+      ctx.translate(14, padTop + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(`PC2 (${state.explainedVar2.toFixed(1)}% Var)`, 0, 0);
+      ctx.restore();
+
+      // 3. Draw Cluster Confidence Ellipses (+-1 sigma & +-2 sigma)
+      if (state.showEllipses) {
+        drawClusterConfidenceRings(ctx, width, height);
+      }
+
+      // 4. Draw 8D Eigenvector Biplot Rays
+      if (state.showBiplot) {
+        drawBiplotEigenvectorRays(ctx, width, height);
+      }
+
+      // 5. Draw Logistic Regression Iso-Probability Lines & Main Decision Boundary
+      const pLow = Math.max(0.05, state.threshold - 0.20);
+      const pHigh = Math.min(0.95, state.threshold + 0.20);
+      drawIsoProbabilityLine(ctx, pLow, width, height, 'rgba(6, 182, 212, 0.35)', [2, 6], 1, null);
+      drawIsoProbabilityLine(ctx, pHigh, width, height, 'rgba(244, 63, 94, 0.35)', [2, 6], 1, null);
+      drawIsoProbabilityLine(
+        ctx,
+        state.threshold,
+        width,
+        height,
+        '#f59e0b',
+        [7, 5],
+        2.2,
+        `P_cut = ${state.threshold.toFixed(2)}`
+      );
+
+      // 6. Draw Network Flow Data Points
+      const activeFlow = getInspectedFlow();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padLeft, padTop, plotW, plotH);
+      ctx.clip();
+
+      for (let i = 0; i < state.flows.length; i++) {
+        const f = state.flows[i];
+        const pt = pcaToScreen(f.pc1, f.pc2, width, height);
+        const predictedAttack = f.prob >= state.threshold ? 1 : 0;
+        const isMisclassified = predictedAttack !== f.isAttack;
+        const isSelected = activeFlow && activeFlow.id === f.id;
+        const ageMs = now - f.birthTime;
+
+        // Animated entry ripple for newly arrived packet
+        if (ageMs < 900) {
+          const progress = ageMs / 900;
+          const rippleRadius = 5 + progress * 18;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, rippleRadius, 0, Math.PI * 2);
+          ctx.strokeStyle = f.isAttack
+            ? `rgba(244, 63, 94, ${1 - progress})`
+            : `rgba(6, 182, 212, ${1 - progress})`;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+
+        // Core dot
+        const radius = isSelected ? 6.5 : 4.5;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = f.isAttack ? '#f43f5e' : '#06b6d4';
+        ctx.shadowColor = f.isAttack ? '#f43f5e' : '#06b6d4';
+        ctx.shadowBlur = isSelected ? 14 : 6;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Amber warning ring if misclassified under current P_cutoff slider
+        if (isMisclassified) {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, radius + 2.8, 0, Math.PI * 2);
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+
+        // Target reticle around currently inspected / locked packet
+        if (isSelected) {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 11, 0, Math.PI * 2);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([3, 3]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    /***************************************************************************
+     * 5. CANVAS 2: SIGMOID PROBABILITY CURVE RENDERER
+     ***************************************************************************/
+    const sigmoidCanvas = document.getElementById('sigmoidCanvas');
+    const sigmoidCtx = sigmoidCanvas.getContext('2d');
+
+    function renderSigmoidCanvas() {
+      const rect = sigmoidCanvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      if (sigmoidCanvas.width !== Math.floor(rect.width * dpr) || sigmoidCanvas.height !== Math.floor(rect.height * dpr)) {
+        sigmoidCanvas.width = Math.floor(rect.width * dpr);
+        sigmoidCanvas.height = Math.floor(rect.height * dpr);
+      }
+
+      const ctx = sigmoidCtx;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const width = rect.width;
+      const height = rect.height;
+
+      ctx.fillStyle = '#04060b';
+      ctx.fillRect(0, 0, width, height);
+
+      const padLeft = 40, padRight = 18, padTop = 16, padBottom = 28;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+      const zMin = -6.0, zMax = 6.0;
+
+      const zToX = z => padLeft + ((Math.max(zMin, Math.min(zMax, z)) - zMin) / (zMax - zMin)) * plotW;
+      const pToY = p => padTop + (1.0 - p) * plotH;
+
+      // Decision cutoff logit z_cut = ln(P_cut / (1 - P_cut))
+      const zCut = Math.log(state.threshold / (1 - state.threshold));
+      const xCut = zToX(zCut);
+      const yCut = pToY(state.threshold);
+
+      // Shaded Decision Zones (Left = Benign Cyan, Right = Anomaly Crimson)
+      ctx.fillStyle = 'rgba(6, 182, 212, 0.05)';
+      ctx.fillRect(padLeft, padTop, Math.max(0, xCut - padLeft), plotH);
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.06)';
+      ctx.fillRect(xCut, padTop, Math.max(0, padLeft + plotW - xCut), plotH);
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.font = '400 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+
+      [0, 0.5, 1.0].forEach(pVal => {
+        const y = pToY(pVal);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(padLeft + plotW, y);
+        ctx.stroke();
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pVal.toFixed(1), padLeft - 6, y);
+      });
+
+      [-6, -4, -2, 0, 2, 4, 6].forEach(zVal => {
+        const x = zToX(zVal);
+        ctx.beginPath();
+        ctx.moveTo(x, padTop);
+        ctx.lineTo(x, padTop + plotH);
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(zVal === 0 ? 'z=0' : zVal, x, padTop + plotH + 6);
+      });
+
+      // Horizontal & Vertical P_cut Threshold Lines
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(padLeft, yCut);
+      ctx.lineTo(padLeft + plotW, yCut);
+      ctx.moveTo(xCut, padTop);
+      ctx.lineTo(xCut, padTop + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Draw Sigmoid Curve sigma(z)
+      const grad = ctx.createLinearGradient(padLeft, 0, padLeft + plotW, 0);
+      grad.addColorStop(0, '#06b6d4');
+      grad.addColorStop(0.5, '#8b5cf6');
+      grad.addColorStop(1, '#f43f5e');
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let px = 0; px <= plotW; px += 2) {
+        const z = zMin + (px / plotW) * (zMax - zMin);
+        const p = sigmoid(z);
+        const sx = padLeft + px;
+        const sy = pToY(p);
+        if (px === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+
+      // Draw faint rug points along the curve for recent packets
+      const recentSlice = state.flows.slice(-35);
+      for (const f of recentSlice) {
+        const sx = zToX(f.logOdds);
+        const sy = pToY(f.prob);
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = f.isAttack ? 'rgba(244, 63, 94, 0.45)' : 'rgba(6, 182, 212, 0.45)';
+        ctx.fill();
+      }
+
+      // Highlight the currently inspected packet on the Sigmoid curve
+      const activeFlow = getInspectedFlow();
+      if (activeFlow) {
+        const ax = zToX(activeFlow.logOdds);
+        const ay = pToY(activeFlow.prob);
+
+        // Crosshair guide lines
+        ctx.strokeStyle = activeFlow.isAttack ? 'rgba(244, 63, 94, 0.6)' : 'rgba(6, 182, 212, 0.6)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(ax, padTop + plotH);
+        ctx.moveTo(padLeft, ay);
+        ctx.lineTo(ax, ay);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Glowing Marker
+        ctx.beginPath();
+        ctx.arc(ax, ay, 6, 0, Math.PI * 2);
+        ctx.fillStyle = activeFlow.isAttack ? '#f43f5e' : '#06b6d4';
+        ctx.shadowColor = activeFlow.isAttack ? '#f43f5e' : '#06b6d4';
+        ctx.shadowBlur = 12;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    /***************************************************************************
+     * 6. STATISTICAL DASHBOARD, CONFUSION MATRIX & Z-SCORE INSPECTOR UPDATERS
+     ***************************************************************************/
+    function getInspectedFlow() {
+      if (state.hoveredFlowId !== null) {
+        const found = state.flows.find(f => f.id === state.hoveredFlowId);
+        if (found) return found;
+      }
+      if (state.lockedFlowId !== null) {
+        const found = state.flows.find(f => f.id === state.lockedFlowId);
+        if (found) return found;
+      }
+      return state.flows[state.flows.length - 1] || null;
+    }
+
+    function updateZScoreInspector() {
+      const flow = getInspectedFlow();
+      if (!flow) return;
+
+      document.getElementById('sigmoidReadoutP').textContent = `P = ${flow.prob.toFixed(3)}`;
+      document.getElementById('sigmoidReadoutP').className = `text-sm font-bold ${
+        flow.prob >= state.threshold ? 'text-rose-400' : 'text-cyan-400'
+      }`;
+      document.getElementById('sigmoidReadoutZ').textContent = `z = ${flow.logOdds >= 0 ? '+' : ''}${flow.logOdds.toFixed(2)}`;
+
+      document.getElementById('inspectedFlowId').textContent = `#${flow.id}`;
+      const profEl = document.getElementById('inspectedFlowProfile');
+      profEl.textContent = flow.profileLabel;
+      profEl.className = `font-mono text-xs px-2 py-0.5 rounded border ${flow.badgeClass}`;
+
+      const predAttack = flow.prob >= state.threshold ? 1 : 0;
+      const verdictEl = document.getElementById('inspectedVerdictBadge');
+      if (predAttack === 1 && flow.isAttack === 1) {
+        verdictEl.textContent = 'TRUE POSITIVE (TP)';
+        verdictEl.className = 'font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else if (predAttack === 0 && flow.isAttack === 0) {
+        verdictEl.textContent = 'TRUE NEGATIVE (TN)';
+        verdictEl.className = 'font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+      } else if (predAttack === 1 && flow.isAttack === 0) {
+        verdictEl.textContent = 'FALSE POSITIVE (FP)';
+        verdictEl.className = 'font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      } else {
+        verdictEl.textContent = 'FALSE NEGATIVE (FN)';
+        verdictEl.className = 'font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40';
+      }
+
+      document.getElementById('inspectedCoords').textContent =
+        `PC1: ${flow.pc1 >= 0 ? '+' : ''}${flow.pc1.toFixed(2)} | PC2: ${flow.pc2 >= 0 ? '+' : ''}${flow.pc2.toFixed(2)} | ${flow.srcDest}`;
+
+      const container = document.getElementById('zScoreBarsContainer');
+      container.innerHTML = FEATURES.map((feat, idx) => {
+        const z = flow.zScores[idx];
+        const raw = flow.rawValues[idx];
+        const w1Load = state.pcaV1[idx];
+        const pct = Math.min(50, (Math.abs(z) / 3.5) * 50);
+        const isPos = z >= 0;
+        const barColor = Math.abs(z) > 1.65
+          ? (isPos ? 'bg-rose-500' : 'bg-cyan-400')
+          : (isPos ? 'bg-violet-400' : 'bg-cyan-500/80');
+
+        return `
+          <div class="grid grid-cols-12 items-center gap-2 text-xs">
+            <div class="col-span-4 flex items-center justify-between pr-1">
+              <span class="text-slate-300 truncate font-medium" title="${feat.name}">${feat.name}</span>
+              <span class="font-mono text-[10px] text-slate-500">${raw}${feat.unit === 'ratio' ? '' : ' ' + feat.unit}</span>
+            </div>
+            <div class="col-span-5 relative h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+              <div class="absolute inset-y-0 left-1/2 w-px bg-slate-600 z-10"></div>
+              <div class="absolute inset-y-0 ${barColor} rounded-full transition-all duration-150"
+                   style="${isPos ? `left: 50%; width: ${pct}%` : `left: ${50 - pct}%; width: ${pct}%`}"></div>
+            </div>
+            <div class="col-span-3 flex items-center justify-end gap-1.5 font-mono text-[11px]">
+              <span class="${Math.abs(z) > 1.65 ? 'text-white font-bold' : 'text-slate-300'}">${z >= 0 ? '+' : ''}${z.toFixed(2)}&sigma;</span>
+              <span class="text-[10px] text-violet-400/80" title="PC1 Eigenvector Weight">(${w1Load >= 0 ? '+' : ''}${w1Load.toFixed(2)})</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateMetricsAndConfusionMatrix() {
+      const total = state.flows.length || 1;
+      let tp = 0, fp = 0, tn = 0, fn = 0;
+
+      for (const f of state.flows) {
+        const pred = f.prob >= state.threshold ? 1 : 0;
+        if (pred === 1 && f.isAttack === 1) tp++;
+        else if (pred === 1 && f.isAttack === 0) fp++;
+        else if (pred === 0 && f.isAttack === 0) tn++;
+        else fn++;
+      }
+
+      const accuracy = ((tp + tn) / total) * 100;
+      const precision = tp + fp > 0 ? (tp / (tp + fp)) * 100 : 100;
+      const recall = tp + fn > 0 ? (tp / (tp + fn)) * 100 : 100;
+      const f1 = precision + recall > 0 ? (2 * (precision / 100) * (recall / 100)) / ((precision + recall) / 100) : 0;
+      const fpr = fp + tn > 0 ? (fp / (fp + tn)) * 100 : 0;
+      const totalVar = state.explainedVar1 + state.explainedVar2;
+
+      // Update Top KPI Cards
+      document.getElementById('kpiAccuracy').textContent = `${accuracy.toFixed(1)}%`;
+      document.getElementById('kpiTotalFlows').textContent = `n = ${state.flows.length} flows`;
+      document.getElementById('barAccuracy').style.width = `${accuracy.toFixed(1)}%`;
+
+      document.getElementById('kpiPrecision').textContent = `${precision.toFixed(1)}%`;
+      document.getElementById('barPrecision').style.width = `${precision.toFixed(1)}%`;
+
+      document.getElementById('kpiRecall').textContent = `${recall.toFixed(1)}%`;
+      document.getElementById('barRecall').style.width = `${recall.toFixed(1)}%`;
+
+      document.getElementById('kpiF1').textContent = f1.toFixed(3);
+      document.getElementById('barF1').style.width = `${(f1 * 100).toFixed(1)}%`;
+
+      document.getElementById('kpiFpr').textContent = `${fpr.toFixed(1)}%`;
+      document.getElementById('barFpr').style.width = `${Math.min(100, fpr).toFixed(1)}%`;
+
+      document.getElementById('kpiVariance').textContent = `${totalVar.toFixed(1)}%`;
+      document.getElementById('kpiVarianceSplit').textContent = `${state.explainedVar1.toFixed(1)}% + ${state.explainedVar2.toFixed(1)}%`;
+      document.getElementById('barVarPc1').style.width = `${state.explainedVar1.toFixed(1)}%`;
+      document.getElementById('barVarPc2').style.width = `${state.explainedVar2.toFixed(1)}%`;
+
+      // Update Confusion Matrix Cells
+      document.getElementById('cmThresholdLabel').textContent = state.threshold.toFixed(2);
+      document.getElementById('cmTotalCount').textContent = state.flows.length;
+
+      document.getElementById('cmTpCount').textContent = tp;
+      document.getElementById('cmTpPct').textContent = `${((tp / total) * 100).toFixed(1)}%`;
+
+      document.getElementById('cmFpCount').textContent = fp;
+      document.getElementById('cmFpPct').textContent = `${((fp / total) * 100).toFixed(1)}%`;
+
+      document.getElementById('cmFnCount').textContent = fn;
+      document.getElementById('cmFnPct').textContent = `${((fn / total) * 100).toFixed(1)}%`;
+
+      document.getElementById('cmTnCount').textContent = tn;
+      document.getElementById('cmTnPct').textContent = `${((tn / total) * 100).toFixed(1)}%`;
+
+      // Diagnostic text based on P_cut
+      const diagEl = document.getElementById('thresholdDiagnosticText');
+      if (state.threshold < 0.35) {
+        diagEl.innerHTML = `<span class="text-amber-300 font-medium">High-Sensitivity Mode (P<sub>cut</sub> = ${state.threshold.toFixed(2)}):</span> Captures nearly all attacks (Recall ${recall.toFixed(0)}%), but increases False Positive alerts (${fp} FP).`;
+      } else if (state.threshold > 0.65) {
+        diagEl.innerHTML = `<span class="text-cyan-300 font-medium">Strict Low-False-Alarm Mode (P<sub>cut</sub> = ${state.threshold.toFixed(2)}):</span> Minimizes False Positives (${fp} FP), but risks missing stealthy intrusions (${fn} FN).`;
+      } else {
+        diagEl.innerHTML = `Balanced operating boundary (P<sub>cut</sub> = ${state.threshold.toFixed(2)}). Yielding F1 = <span class="text-violet-300 font-mono">${f1.toFixed(3)}</span> with ${fp} False Positives and ${fn} False Negatives.`;
+      }
+    }
+
+    function updateTelemetryTable() {
+      document.getElementById('tableBufferCount').textContent = state.flows.length;
+      const tbody = document.getElementById('telemetryTableBody');
+      const activeFlow = getInspectedFlow();
+
+      // Show latest 35 flows in reverse chronological order
+      const latest = state.flows.slice(-35).reverse();
+
+      tbody.innerHTML = latest.map(f => {
+        const pred = f.prob >= state.threshold ? 1 : 0;
+        let verdictBadge = '';
+        if (pred === 1 && f.isAttack === 1) {
+          verdictBadge = `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">TP // BLOCK</span>`;
+        } else if (pred === 0 && f.isAttack === 0) {
+          verdictBadge = `<span class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">TN // PASS</span>`;
+        } else if (pred === 1 && f.isAttack === 0) {
+          verdictBadge = `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold">FP // ALARM</span>`;
+        } else {
+          verdictBadge = `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold">FN // MISSED</span>`;
+        }
+
+        const isSelected = activeFlow && activeFlow.id === f.id;
+        const rowHighlight = isSelected
+          ? 'bg-slate-800/90 border-l-2 border-l-amber-400'
+          : 'hover:bg-slate-900/90';
+
+        return `
+          <tr data-flow-id="${f.id}" class="cursor-pointer transition-colors ${rowHighlight}">
+            <td class="py-2 px-3 font-semibold text-slate-200">#${f.id}</td>
+            <td class="py-2 px-3 text-slate-400">${f.srcDest}</td>
+            <td class="py-2 px-3">
+              <span class="px-2 py-0.5 rounded border text-[11px] ${f.badgeClass}">${f.profileLabel}</span>
+            </td>
+            <td class="py-2 px-3 text-right ${f.pc1 >= 0 ? 'text-rose-300' : 'text-cyan-300'}">${f.pc1 >= 0 ? '+' : ''}${f.pc1.toFixed(2)}</td>
+            <td class="py-2 px-3 text-right text-slate-300">${f.pc2 >= 0 ? '+' : ''}${f.pc2.toFixed(2)}</td>
+            <td class="py-2 px-3 text-right text-slate-400">${f.logOdds >= 0 ? '+' : ''}${f.logOdds.toFixed(2)}</td>
+            <td class="py-2 px-3 text-right font-bold ${f.prob >= state.threshold ? 'text-rose-400' : 'text-cyan-400'}">${(f.prob * 100).toFixed(1)}%</td>
+            <td class="py-2 px-3 text-center">${verdictBadge}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateEquationReadouts() {
+      const bSign = state.bias >= 0 ? '+' : '-';
+      document.getElementById('liveEquationDisplay').innerHTML =
+        `P(y=1) = &sigma;(${state.w1.toFixed(2)}&middot;PC1 + ${state.w2.toFixed(2)}&middot;PC2 ${bSign} ${Math.abs(state.bias).toFixed(2)})`;
+
+      document.getElementById('lblPc1Var').textContent = `${state.explainedVar1.toFixed(1)}%`;
+      document.getElementById('lblPc2Var').textContent = `${state.explainedVar2.toFixed(1)}%`;
+
+      document.getElementById('lblPc1Eq').textContent =
+        `${state.pcaV1[3].toFixed(2)}·SYN + ${state.pcaV1[1].toFixed(2)}·Pkts/s + ${state.pcaV1[4].toFixed(2)}·Bytes/s ${state.pcaV1[5].toFixed(2)}·IAT`;
+      document.getElementById('lblPc2Eq').textContent =
+        `${state.pcaV2[0].toFixed(2)}·Dur + ${state.pcaV2[2].toFixed(2)}·LenVar + ${state.pcaV2[7].toFixed(2)}·Entropy ${state.pcaV2[3].toFixed(2)}·SYN`;
+
+      updateProbabilityHeatmap();
+    }
+
+    function updateLockedBanner() {
+      const banner = document.getElementById('lockedPacketBanner');
+      if (state.lockedFlowId !== null) {
+        banner.classList.remove('hidden');
+        document.getElementById('lockedPacketText').textContent = `Locked Flow #${state.lockedFlowId}`;
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function updateDashboardAll() {
+      updateMetricsAndConfusionMatrix();
+      updateZScoreInspector();
+      updateTelemetryTable();
+      renderSigmoidCanvas();
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toastNotification');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout( showToast._timer );
+      showToast._timer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2600);
+    }
+
+    /***************************************************************************
+     * 7. INTERACTIVE EVENT LISTENERS (SLIDERS, BUTTONS, CANVAS PICKING)
+     ***************************************************************************/
+    // Traffic Mode Selector Buttons
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const selectedMode = btn.getAttribute('data-mode');
+        state.mode = selectedMode;
+
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          b.classList.remove('active-benign', 'active-attack', 'active-mix');
+        });
+
+        if (selectedMode === 'AUTO') {
+          btn.classList.add('active-mix');
+          document.getElementById('activeProfileDescription').textContent =
+            'Auto-cycling benign baseline & multi-vector intrusions';
+        } else if (selectedMode === 'BENIGN') {
+          btn.classList.add('active-benign');
+          document.getElementById('activeProfileDescription').textContent =
+            TRAFFIC_PROFILES.BENIGN.description;
+        } else {
+          btn.classList.add('active-attack');
+          document.getElementById('activeProfileDescription').textContent =
+            TRAFFIC_PROFILES[selectedMode].description;
+        }
+
+        // Immediately inject 3 packets of the newly selected mode for tactile responsiveness
+        for (let i = 0; i < 3; i++) generateFlowPacket(selectedMode);
+        updateDashboardAll();
+      });
+    });
+
+    // Logistic Decision Threshold Slider (P_cutoff)
+    const sliderThreshold = document.getElementById('sliderThreshold');
+    sliderThreshold.addEventListener('input', e => {
+      state.threshold = parseFloat(e.target.value);
+      const logit = Math.log(state.threshold / (1 - state.threshold));
+      document.getElementById('valThreshold').textContent = state.threshold.toFixed(2);
+      document.getElementById('valLogitCut').textContent = `z=${logit >= 0 ? '+' : ''}${logit.toFixed(2)}`;
+      updateProbabilityHeatmap();
+      updateDashboardAll();
+    });
+
+    // Signal Noise / Variance Slider (sigma)
+    const sliderNoise = document.getElementById('sliderNoise');
+    sliderNoise.addEventListener('input', e => {
+      state.noiseSigma = parseFloat(e.target.value);
+      document.getElementById('valNoise').textContent = state.noiseSigma.toFixed(2);
+    });
+
+    // Stream Rate Slider
+    const sliderSpeed = document.getElementById('sliderSpeed');
+    sliderSpeed.addEventListener('input', e => {
+      state.streamRate = parseFloat(e.target.value);
+      document.getElementById('valSpeed').textContent = `${state.streamRate.toFixed(1)} pkt/s`;
+    });
+
+    // Play / Pause Button
+    document.getElementById('btnTogglePlay').addEventListener('click', () => {
+      state.isPlaying = !state.isPlaying;
+      const icon = document.getElementById('iconTogglePlay');
+      const label = document.getElementById('labelTogglePlay');
+      const statusBadge = document.getElementById('statusBadge');
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+
+      if (state.isPlaying) {
+        icon.className = 'fa-solid fa-pause';
+        label.textContent = 'Pause';
+        statusText.textContent = 'STREAMING';
+        statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 live-dot';
+      } else {
+        icon.className = 'fa-solid fa-play';
+        label.textContent = 'Resume';
+        statusText.textContent = 'PAUSED';
+        statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30';
+        statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      }
+    });
+
+    // Step Single Packet Button
+    document.getElementById('btnStepPacket').addEventListener('click', () => {
+      const pkt = generateFlowPacket();
+      state.lockedFlowId = pkt.id;
+      updateLockedBanner();
+      updateDashboardAll();
+    });
+
+    // Burst x15 Button
+    document.getElementById('btnBurstAttack').addEventListener('click', () => {
+      const burstMode = state.mode === 'BENIGN' ? 'DDOS' : state.mode;
+      for (let i = 0; i < 15; i++) {
+        generateFlowPacket(burstMode);
+      }
+      updateDashboardAll();
+      showToast(`Injected 15-Packet Micro-Burst (${burstMode})`);
+    });
+
+    // Retrain Online SGD + PCA Button
+    document.getElementById('btnRetrainSgd').addEventListener('click', () => {
+      retrainPcaAndLogisticSgd();
+    });
+
+    // Reset Buffer Button
+    document.getElementById('btnResetBuffer').addEventListener('click', () => {
+      state.flows = [];
+      state.lockedFlowId = null;
+      updateLockedBanner();
+      for (let i = 0; i < 30; i++) generateFlowPacket();
+      updateDashboardAll();
+      showToast('Flow Buffer Reset (30 Baseline Flows Seeded)');
+    });
+
+    // Biplot & Confidence Ellipse Layer Toggles
+    document.getElementById('btnToggleBiplot').addEventListener('click', e => {
+      state.showBiplot = !state.showBiplot;
+      e.currentTarget.classList.toggle('opacity-40', !state.showBiplot);
+    });
+
+    document.getElementById('btnToggleEllipses').addEventListener('click', e => {
+      state.showEllipses = !state.showEllipses;
+      e.currentTarget.classList.toggle('opacity-40', !state.showEllipses);
+    });
+
+    // Unlock Packet Button
+    document.getElementById('btnUnlockPacket').addEventListener('click', () => {
+      state.lockedFlowId = null;
+      updateLockedBanner();
+      updateDashboardAll();
+    });
+
+    // Table Row Click -> Lock Packet
+    document.getElementById('telemetryTableBody').addEventListener('click', e => {
+      const row = e.target.closest('tr[data-flow-id]');
+      if (!row) return;
+      const flowId = parseInt(row.getAttribute('data-flow-id'), 10);
+      state.lockedFlowId = state.lockedFlowId === flowId ? null : flowId;
+      updateLockedBanner();
+      updateDashboardAll();
+    });
+
+    // PCA Canvas Hover & Click Point Picking
+    function findClosestFlowOnCanvas(clientX, clientY) {
+      const rect = pcaCanvas.getBoundingClientRect();
+      const mx = clientX - rect.left;
+      const my = clientY - rect.top;
+      let bestFlow = null;
+      let bestDist = 16; // Max snap radius in pixels
+
+      for (let i = state.flows.length - 1; i >= 0; i--) {
+        const f = state.flows[i];
+        const pt = pcaToScreen(f.pc1, f.pc2, rect.width, rect.height);
+        const d = Math.hypot(pt.x - mx, pt.y - my);
+        if (d < bestDist) {
+          bestDist = d;
+          bestFlow = f;
+        }
+      }
+      return bestFlow;
+    }
+
+    pcaCanvas.addEventListener('mousemove', e => {
+      const hit = findClosestFlowOnCanvas(e.clientX, e.clientY);
+      const newHoverId = hit ? hit.id : null;
+      if (newHoverId !== state.hoveredFlowId) {
+        state.hoveredFlowId = newHoverId;
+        pcaCanvas.style.cursor = hit ? 'pointer' : 'crosshair';
+        updateZScoreInspector();
+        renderSigmoidCanvas();
+      }
+    });
+
+    pcaCanvas.addEventListener('mouseleave', () => {
+      if (state.hoveredFlowId !== null) {
+        state.hoveredFlowId = null;
+        updateZScoreInspector();
+        renderSigmoidCanvas();
+      }
+    });
+
+    pcaCanvas.addEventListener('click', e => {
+      const hit = findClosestFlowOnCanvas(e.clientX, e.clientY);
+      if (hit) {
+        state.lockedFlowId = state.lockedFlowId === hit.id ? null : hit.id;
+      } else {
+        state.lockedFlowId = null;
+      }
+      updateLockedBanner();
+      updateDashboardAll();
+    });
+
+    window.addEventListener('resize', () => {
+      renderSigmoidCanvas();
+    });
+
+    /***************************************************************************
+     * 8. INITIALIZATION & MAIN STREAMING ANIMATION LOOP
+     ***************************************************************************/
+    window.onload = function () {
+      // Seed 95 realistic flows so the PCA space, Confusion Matrix, and Sigmoid curve look rich immediately
+      for (let i = 0; i < 95; i++) {
+        generateFlowPacket('AUTO');
+      }
+
+      updateEquationReadouts();
+      updateDashboardAll();
+
+      let lastPacketTime = performance.now();
+
+      function animateLoop(now) {
+        if (state.isPlaying) {
+          const intervalMs = 1000 / state.streamRate;
+          if (now - lastPacketTime >= intervalMs) {
+            generateFlowPacket();
+            updateDashboardAll();
+            lastPacketTime = now;
+          }
+        }
+
+        renderPcaCanvas(now);
+        requestAnimationFrame(animateLoop);
+      }
+
+      requestAnimationFrame(animateLoop);
+    };
+  </script>
+</body>
+</html>

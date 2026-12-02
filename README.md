@@ -1,46 +1,51 @@
 # Network Anomaly Detection System (Thesis Research)
 
-A statistical machine learning pipeline for detecting network anomalies and malicious intrusions, utilizing Dimensionality Reduction (PCA) and Cost-Sensitive Classification (Logistic Regression).
+A leak-free statistical machine learning pipeline for detecting network anomalies and malicious intrusions on real benchmark traffic data (`494,021` connections), utilizing **Z-score Standardization**, **Principal Component Analysis (PCA)**, and **Cost-Sensitive Classification**.
 
 ---
 
 ## 📌 Project Architecture & Methodology
-
-1. **Standardization (Z-score Normalization):**
-   Scales all high-dimensional network flow metrics to zero mean and unit variance ($Z = \frac{X - \mu}{\sigma}$) to prevent feature dominance during covariance computation.
-2. **Dimensionality Reduction (PCA):**
-   Applies Principal Component Analysis (PCA) to retain 95% of cumulative explained variance, effectively compressing redundant features and mitigating multicollinearity.
-3. **Cost-Sensitive Classification (Logistic Regression):**
-   Estimates posterior probabilities of flow classification using an inverse-frequency balanced loss function (`class_weight='balanced'`).
-
----
-
-## 📊 Milestone Progression & Commit History
-
-### Commit 1: Initial Baseline (`Initial commit: Network Anomaly Pipeline`)
-* **Objective:** Establish the end-to-end data processing, normalization, and evaluation pipeline.
-* **Findings:** The model suffered severely from the **Class Imbalance Problem** (85% Benign vs 15% Anomaly).
-* **Baseline Result:**
-  * **Accuracy:** 85% (Accuracy Paradox)
-  * **Anomaly Recall:** 0% (Failed to capture any positive anomalies; True Positives = 0)
-
-### Commit 2: Class Imbalance Remediation (`Fix class imbalance: Apply balanced class weights`)
-* **Objective:** Introduce inverse class-frequency penalty weights to force the loss function to penalize missed positive anomalies.
-* **Resulting Shift:**
-  * **Anomaly Recall:** Increased from 0% to **49%** (55 out of 112 anomalies caught).
-  * **Detection Matrix:** Shifted the decision boundary from majority-class blindness to active anomaly detection.
+1. **Leak-Free Train/Test Partitioning:** Splits network traffic into `80%` training (`395,216` flows) and `20%` unseen testing (`98,805` flows) *before* fitting any transformers to prevent data leakage.
+2. **Standardization (Z-score Normalization):** Scales all `38` continuous network flow metrics to zero mean and unit variance ($Z = \frac{X - \mu}{\sigma}$) using training-set statistics only.
+3. **Dimensionality Reduction (PCA):** Retains `95.17%` of cumulative explained variance using only **`19` Principal Components**, compressing `50%` of redundant features and eliminating multicollinearity.
+4. **Cost-Sensitive Classification:** Applies inverse-frequency class weights (`class_weight='balanced'`) to handle severe class imbalance (`19.69%` Benign vs. `80.31%` Attack) without blocking legitimate traffic.
 
 ---
 
 ## 📁 Repository File Structure
-
-* `main_pipeline.py` - Core statistical pipeline containing data loading, standard scaling, PCA projection, and weighted model evaluation.
-* `.gitignore` - Production exclusion rules preventing local environments (`.venv`), temporary caches, and large CSV datasets from being committed.
-* `README.md` - Formal research summary, pipeline architecture documentation, and experimental tracking.
-* `data/` *(Local only)* - Dedicated local directory configured to store authentic CIC-IDS2017 benchmark CSV datasets.
+* `01_network_data_audit.py` — Fetches the benchmark network intrusion dataset (`494,021` flows), constructs binary labels (`0 = Benign`, `1 = Anomaly`), audits class balance, and exports `data/network_traffic.csv`.
+* `02_scaling_and_pca.py` — Performs stratified 80/20 splitting, fits Z-score scaling and PCA (`95%` variance) strictly on training data, and exports `results/step2_pca_variance.png`.
+* `03_anomaly_classification.py` — Trains and benchmarks Balanced Logistic Regression against Balanced Random Forest on the 19 PCA components and exports `results/step3_confusion_matrices.png`.
+* `aegisstat_demo.html` — Interactive browser-based visual workbench demonstrating 2D PCA subspace projection, Sigmoid log-odds, and threshold tradeoff dynamics.
+* `results/` — High-resolution thesis visualizations (PCA variance scree plot and side-by-side confusion matrices).
 
 ---
 
-## 👤 Author
-* **Name:** Aung Myint Myat
-* **Field:** Statistics & Computer Science
+## 📊 Experimental Results (98,805 Unseen Test Flows)
+
+### 1. PCA Dimensionality Reduction Summary
+* **Original Feature Space:** `38` numeric flow features
+* **Compressed PCA Space:** `19` Principal Components (`50%` dimensionality reduction)
+* **Cumulative Variance Retained:** `95.17%`
+
+![PCA Explained Variance](results/step2_pca_variance.png)
+
+### 2. Cost-Sensitive Model Benchmark
+| Model | Accuracy | Benign Recall (Specificity) | Anomaly Precision | Anomaly Recall | F1-Score | ROC-AUC |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Balanced Logistic Regression** | `98.97%` | `99.74%` | `99.94%` | `98.78%` | `99.35%` | `0.9966` |
+| **Balanced Random Forest** | **`99.94%`** | **`99.92%`** | **`99.98%`** | **`99.95%`** | **`99.96%`** | **`0.9999`** |
+
+![Confusion Matrices](results/step3_confusion_matrices.png)
+
+---
+
+## 🚀 How to Run
+```bash
+git clone [https://github.com/AungMyintMyat999/Network_Anomaly_Detection_Thesis.git](https://github.com/AungMyintMyat999/Network_Anomaly_Detection_Thesis.git)
+cd Network_Anomaly_Detection_Thesis
+pip install pandas numpy matplotlib scikit-learn
+
+python 01_network_data_audit.py
+python 02_scaling_and_pca.py
+python 03_anomaly_classification.py

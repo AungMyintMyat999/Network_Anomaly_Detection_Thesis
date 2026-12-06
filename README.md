@@ -58,8 +58,3 @@ python 01_network_data_audit.py
 python 02_scaling_and_pca.py
 python 03_anomaly_classification.py
 python 04_statistical_diagnostics.py
----
-Author
-Name: Aung Myint Myat (Edward)
-
-Field: Department of Statistics & Computer Science, Sivas Cumhuriyet Üniversitesi
